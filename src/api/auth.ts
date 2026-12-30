@@ -1,17 +1,18 @@
 import { getUserByEmail } from "../db/queries/users.js";
-import { checkPasswordHash, makeJWT, makeRefreshToken } from "../auth.js";
+import { checkPasswordHash, getBearerToken, makeJWT, makeRefreshToken } from "../auth.js";
 import { respondWithJSON } from "./json.js";
 import { UserNotAuthenticatedError } from "./errors.js";
 
 import type { Request, Response } from "express";
 import type { UserResponse } from "./users.js";
 import { config } from "../config.js";
-import { createToken } from "../db/queries/refresh.js";
+import { createToken, revokeRefreshToken, userForRefreshToken } from "../db/queries/refresh.js";
 
 type LoginResponse = UserResponse & {
   token: string;
   refreshToken: string;
 };
+type RefreshResponse = { token: string };
 
 export async function handlerLogin(req: Request, res: Response) {
   type parameters = {
@@ -49,7 +50,27 @@ export async function handlerLogin(req: Request, res: Response) {
     email: user.email,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
+    isChirpyRed: user.isChirpyRed,
     token: accessToken,
     refreshToken: refreshToken,
   } satisfies LoginResponse);
+}
+
+export async function handlerRefreshLookup(req: Request, res: Response) {
+  const bearerToken = getBearerToken(req);
+  const result = await userForRefreshToken(bearerToken);
+  if (!result) {
+    throw new UserNotAuthenticatedError("Session Not Valid");
+  }
+  const { user } = result;
+  const accessToken = makeJWT(user.id,60*60, config.jwt.secret);
+  respondWithJSON(res, 200, {
+    token: accessToken
+  } satisfies RefreshResponse);
+}
+
+export async function handlerRevoke(req: Request, res: Response) {
+  const bearerToken = getBearerToken(req);
+  await revokeRefreshToken(bearerToken);
+  res.status(204).send();
 }

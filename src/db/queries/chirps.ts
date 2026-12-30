@@ -18,3 +18,17 @@ export async function getChirp(id: string) {
   }
   return rows[0];
 }
+
+export async function deleteChirp(id: string) {
+  const rows = await db.delete(chirps).where(eq(chirps.id, id)).returning();
+  return rows.length > 0;
+}
+
+export async function getChirpsByUser(authorId: string) {
+  const rows = await db
+  .select()
+  .from(chirps)
+  .orderBy(asc(chirps.createdAt))
+  .where(eq(chirps.userId, authorId))
+  return rows;
+}

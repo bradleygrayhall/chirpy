@@ -3,7 +3,7 @@ import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import type { JwtPayload } from "jsonwebtoken";
 
-import { BadRequestError, UserNotAuthenticatedError } from "./api/errors.js";
+import { BadRequestError, NotFoundError, UserNotAuthenticatedError } from "./api/errors.js";
 import { Request } from "express";
 
 const TOKEN_ISSUER = "chirpy";
@@ -62,7 +62,7 @@ export function validateJWT(tokenString: string, secret: string) {
 export function getBearerToken(req: Request) {
   const authHeader = req.get("Authorization");
   if (!authHeader) {
-    throw new BadRequestError("Malformed authorization header");
+    throw new UserNotAuthenticatedError("Malformed authorization header");
   }
 
   return extractBearerToken(authHeader);
@@ -82,4 +82,24 @@ export function extractBearerToken(header: string) {
 
 export function makeRefreshToken() {
   return crypto.randomBytes(32).toString('hex');
+}
+
+export function getAPIKey(req: Request) {
+  const authHeader = req.get("Authorization");
+  if (!authHeader) {
+    throw new UserNotAuthenticatedError("incorrect apikey");
+  }
+  return extractAPIKey(authHeader)
+}
+
+export function extractAPIKey(header: string) {
+  const splitAuth = header.split(" ");
+  if (
+    splitAuth.length < 2 ||
+    splitAuth[0] !== "ApiKey" ||
+    splitAuth[1] === ""
+  ) {
+    throw new BadRequestError("Malformed ApiKey header");
+  }
+  return splitAuth[1]
 }
